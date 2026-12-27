@@ -1,0 +1,44 @@
+# Changelog
+
+What this fork ([varzager/triplec](https://github.com/varzager/triplec), branch
+`sidebar-end-live-config-screens`) adds to
+[MichaelNusair/triplec](https://github.com/MichaelNusair/triplec). Newest first. Changes
+merged in from upstream are not listed: they are in its own history.
+
+Every change to the fork adds an entry here, in the same commit.
+
+## 2026-12-27
+
+### Added
+
+- **Switching back to a session is instant.** A terminal you switch away from in a pane
+  stays connected, hidden, so returning to it shows it as it is now, with no black screen
+  and no reconnect. Ten are kept at most, two on a phone, and the ones left longest ago go
+  first. A hidden terminal never resizes its tmux session.
+  (`leaveFrame` and `useKept` in `chat-service/public/mux.js`)
+- **The first opening of a session shows its last screen at once**, with a "Loading…" bar
+  over the last row until the live session arrives. Keys typed before that are not sent,
+  because the picture may be old. The Mux reads all the screens every three seconds, and
+  they are kept in memory only.
+  (`GET /api/term/screens`; `terminalScreens` in `chat-service/terminal.js`; `drawPicture`
+  in `chat-service/public/term.js`)
+- **Terminal pages are loaded ahead of need**, so opening a session costs no page load.
+  (`keepSpares` in `chat-service/public/mux.js`)
+- **Custom groups in the sidebar.** Sessions are dragged between groups and Other, and
+  groups are added, renamed, reordered and removed. They are kept in `groups.json`, beside
+  `projects.json`, by conversation id or tmux name and never by directory; patterns such
+  as `merge-*` work too. A project's own terminals stay with the project. Projects,
+  features and custom groups each have their own icon. Dragging needs a mouse for now.
+  (`chat-service/groups.js`, `POST /api/groups`; see "Arranging the sidebar" in
+  [docs/HOST.md](docs/HOST.md))
+- **An x on a session's row ends it**, after asking, and says so if it is working. It
+  works for tmux sessions made by hand too.
+  (`any` on `POST /api/admin/kill`, which must match a listed session's name exactly)
+
+### Changed
+
+- **Edits to `projects.json` and `groups.json` show within seconds, with no restart**, so
+  Claude can rearrange the sidebar by editing a file. A mistake in either is reported, and
+  the last good list stays in use.
+  (`GET /api/projects/version`)
+- `GET /api/projects` also returns the custom groups, as `groups`.
