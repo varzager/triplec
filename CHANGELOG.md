@@ -41,4 +41,5 @@ Every change to the fork adds an entry here, in the same commit.
   Claude can rearrange the sidebar by editing a file. A mistake in either is reported, and
   the last good list stays in use.
   (`GET /api/projects/version`)
+- The arrow that opens and closes a sidebar heading is bigger.
 - `GET /api/projects` also returns the custom groups, as `groups`.
