@@ -35,6 +35,13 @@ Every change to the fork adds an entry here, in the same commit.
   works for tmux sessions made by hand too.
   (`any` on `POST /api/admin/kill`, which must match a listed session's name exactly)
 
+### Fixed
+
+- **Text drawn ahead of its echo no longer shows over the terminal's own.** It now covers
+  its row to the end, so a late echo or a suggestion does not show beside it, and it comes
+  off a row that new output has taken until the input line is found again.
+  (`draw` and `gone` in `chat-service/public/predict.js`)
+
 ### Changed
 
 - **Edits to `projects.json` and `groups.json` show within seconds, with no restart**, so
