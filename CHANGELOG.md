@@ -35,6 +35,9 @@ Every change to the fork adds an entry here, in the same commit.
 - **The sessions on screen stand out in the sidebar**: a coloured bar and a tint, stronger
   for the pane that has the keyboard.
   (`.on-screen` and `.in-focus` in `chat-service/public/mux.css`)
+- **Removing a custom group is an × that always asks first**, in a dialog of the page's own;
+  it was a − that asked only when the group had sessions in it. They keep running either
+  way. (`askFirst` in `chat-service/public/mux.js`)
 
 ## 2026-12-27
 
