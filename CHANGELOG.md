@@ -11,6 +11,12 @@ Every change to the fork adds an entry here, in the same commit.
 
 ### Added
 
+- **Tabs for a session's tmux windows**, under the pane's header, when it has more than one:
+  a session named after its Claude could be showing a shell, with only `Ctrl+B 0` to get
+  back. A Claude's tab says Claude, or its title when there are several. Switching is
+  tmux's own, so it shows everywhere the session is open.
+  (`paintWindows` in `chat-service/public/mux.js`; `/api/tasks/window`, `showWindow` in
+  `chat-service/tasks.js`)
 - **Scrolling a terminal is smooth, however far away the box is.** The text follows the
   wheel at once, by the pixel, where it used to answer a round trip later in jumps. The
   rows seen are kept in the page and slid over the terminal, while the real screen is

@@ -267,6 +267,7 @@ const guarded = [
   ['GET', '/api/tasks'],
   ['GET', '/api/term/screens'],
   ['POST', '/api/tasks/open'],
+  ['POST', '/api/tasks/window'],
   // The Browser pane: Chrome on this box, signed in to whatever its owner signed in
   // to. The page and noVNC hold nothing secret, but resizing the screen and opening a
   // URL act on that browser, and the status names its DevTools port — so all of it

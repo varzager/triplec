@@ -186,6 +186,15 @@ body.side-drag iframe { pointer-events: none; }
 }
 .mux-pane-btn:hover { background: var(--bg-input); color: var(--text); }
 
+/* The session's tmux windows, in a row of their own: the header has no room to name them. */
+.mux-windows { flex: 0 0 auto; display: flex; gap: 2px; padding: 3px 6px; overflow-x: auto; scrollbar-width: none;
+  background: var(--bg-raised); border-bottom: 1px solid var(--border); }
+.mux-windows[hidden] { display: none; }
+.mux-window { flex: 0 1 auto; min-width: 64px; max-width: 220px; padding: 0 10px; border: 0; border-radius: 4px; background: none;
+  color: var(--text-dim); font: inherit; font-size: 12px; line-height: 20px; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mux-window:hover { background: var(--bg-input); color: var(--text); }
+.mux-window[aria-pressed="true"] { background: var(--accent-dim); color: var(--text); }
+
 /* Full screen (enterFull in mux.js): the pane is restyled in place, never moved, so
    its frame does not reload. Below the drawer (40), sheets (50) and toasts (60). */
 /* A narrow pane's header: the buttons close up and the account shortens, so the title
@@ -288,6 +297,7 @@ body.side-drag iframe { pointer-events: none; }
   .mux-pane-sub { display: none; }
   .mux-pane-btn { width: 40px; height: 36px; font-size: 15px; }
   .mux-pane-btn.mux-pane-kind, .mux-pane-btn[data-act="shell"] { width: auto; padding: 0 10px; font-size: 12.5px; }
+  .mux-window { line-height: 32px; font-size: 13px; }
 
   .mux-layouts button, .mux-kinds button { padding: 9px 0; font-size: 13px; }
   .mux-filter { padding: 10px; font-size: 16px; } /* 16px, or iOS zooms in on focus */
