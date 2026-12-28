@@ -9,6 +9,15 @@ Every change to the fork adds an entry here, in the same commit.
 
 ## 2026-12-28
 
+### Added
+
+- **Scrolling a terminal is smooth, however far away the box is.** The text follows the
+  wheel at once, by the pixel, where it used to answer a round trip later in jumps. The
+  rows seen are kept in the page and slid over the terminal, while the real screen is
+  driven slightly ahead to fetch the next ones. It works for Claude and for a shell's
+  history. Split tmux panes, and programs that do not scroll by rows, scroll as before.
+  (`chat-service/public/glide.js`; the `scrolled` answer in `chat-service/terminal.js`)
+
 ### Changed
 
 - **The sessions on screen stand out in the sidebar**: a coloured bar and a tint, stronger

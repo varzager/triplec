@@ -258,6 +258,7 @@ const guarded = [
   ['GET', '/term'],
   ['GET', '/term.js'],
   ['GET', '/predict.js'],
+  ['GET', '/glide.js'],
   ['GET', '/vendor/xterm.js'],
   ['POST', '/api/term/paste?project=x&slot=1'],
   ['GET', '/api/slots?project=x'],
