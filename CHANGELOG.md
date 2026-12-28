@@ -24,6 +24,12 @@ Every change to the fork adds an entry here, in the same commit.
   history. Split tmux panes, and programs that do not scroll by rows, scroll as before.
   (`chat-service/public/glide.js`; the `scrolled` answer in `chat-service/terminal.js`)
 
+### Fixed
+
+- **The Mux stopped loading with a pane open from last time** and the sidebar listing
+  sessions: the window tabs read the session list before it had arrived.
+  (`paintWindows` in `chat-service/public/mux.js`)
+
 ### Changed
 
 - **The sessions on screen stand out in the sidebar**: a coloured bar and a tint, stronger
