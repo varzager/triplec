@@ -15,6 +15,14 @@ Every change to the fork adds an entry here, in the same commit.
   point at one. It joins, never starts; one that has ended is said.
   (`arrive` in `chat-service/public/mux.js`)
 
+### Fixed
+
+- **Letters no longer shift as you type.** What is drawn ahead of the echo sat on the cell
+  grid, while the terminal's own letters drift off it, about a pixel by column 50, so each
+  one jumped when its echo came. It now starts where the terminal's letters end and is
+  spaced as they are. The rows the wheel slides had the same small jump.
+  (`edge` in `chat-service/public/predict.js`; `chat-service/public/glide.js`)
+
 ## 2026-12-28
 
 ### Added
