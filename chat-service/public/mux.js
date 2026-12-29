@@ -2904,7 +2904,8 @@
 
   /*
    * Arriving from one: `/chat/mux?project=&slot=` from a window the worker opened, or
-   * the same address in a message to a mux that was already open.
+   * the same address in a message to a mux that was already open. Or, from another page,
+   * `/chat/mux?tmux=` with the name of any tmux session.
    *
    * Joins, never starts. A pane already on that place is focused; a slot whose
    * terminal is running is opened in a free pane (or the focused one); anything else
@@ -2912,8 +2913,12 @@
    * is shown in the sidebar and said in a toast, because a tap starting a second
    * Claude in a checkout is the collision slots exist to prevent.
    */
-  async function arrive({ project, slot }) {
+  async function arrive({ project, slot, tmux }) {
     await ready;
+    if (tmux) {
+      await openSession(tmux);
+      return;
+    }
     if (!project || !projectByName(project)) return;
     state.expanded.add(project);
     await loadSlots(project);
@@ -2941,9 +2946,10 @@
     toast(`${where}: no terminal to join here — that conversation is in the editor or another terminal.`, 6000);
   }
 
-  /** The place a notification's address names, or null when it names none. */
+  /** The place an address names, or null when it names none. A notification's `session` is a conversation's id, not a tmux session. */
   function arrivalFrom(search) {
     const q = new URLSearchParams(search);
+    if (q.get('tmux')) return { tmux: q.get('tmux') };
     const project = q.get('project');
     if (!project) return null;
     const n = q.has('slot') ? Number(q.get('slot')) : NaN;

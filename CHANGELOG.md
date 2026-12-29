@@ -7,6 +7,14 @@ merged in from upstream are not listed: they are in its own history.
 
 Every change to the fork adds an entry here, in the same commit.
 
+## 2026-12-29
+
+### Added
+
+- **A link opens any tmux session in the Mux**: `/chat/mux?tmux=<name>`, so another page can
+  point at one. It joins, never starts; one that has ended is said.
+  (`arrive` in `chat-service/public/mux.js`)
+
 ## 2026-12-28
 
 ### Added
