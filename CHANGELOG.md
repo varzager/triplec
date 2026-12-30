@@ -9,6 +9,21 @@ Every change to the fork adds an entry here, in the same commit.
 
 ## 2026-12-30
 
+### Added
+
+- **A terminal can be typed in with no connection.** What is typed goes in the message box;
+  Enter keeps the message, shown above the box with Send and Edit, and it is sent once the
+  session is back. By itself only to Claude's own prompt: at a menu, or in a shell, it
+  waits for Send. A network that dies silently is noticed within about ten seconds, where
+  it could take minutes, and what was typed at Claude in that time is kept as a draft.
+  (`settleOutbox` in `chat-service/public/term.js`; `ping` in `chat-service/terminal.js`)
+
+### Changed
+
+- **Nothing lies over what you type.** Loading and Reconnecting are said in the pane's
+  header (the bar, for a terminal on its own) instead of over the terminal's last row, and
+  messages show at the top of the window. (`showStatus` in `chat-service/public/term.js`)
+
 ### Fixed
 
 - **Scrolling up while Claude writes no longer moves the text about.** Claude, busy
