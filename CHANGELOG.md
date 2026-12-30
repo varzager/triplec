@@ -7,6 +7,17 @@ merged in from upstream are not listed: they are in its own history.
 
 Every change to the fork adds an entry here, in the same commit.
 
+## 2026-12-30
+
+### Fixed
+
+- **Scrolling up while Claude writes no longer moves the text about.** Claude, busy
+  writing, draws a scroll later than the page waited for it, so the page took it for
+  nothing: it asked again, found a false end of the history, or let go too soon and showed
+  the rest as a jump. It now waits for what it asked for, lands on the row the wheel asked
+  for, also after a fast flick, and a flick to the bottom stays with the newest line
+  instead of being pulled back up. (`chat-service/public/glide.js`)
+
 ## 2026-12-29
 
 ### Added
