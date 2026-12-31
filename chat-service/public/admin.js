@@ -1113,6 +1113,34 @@ function setStopAll(kind, sessions) {
   btn.textContent = `${SURFACES[kind].verb} all ${targets.length}`;
 }
 
+/*
+ * In the mux this page is a frame over it, kept when closed (mux.js, "Settings, over
+ * this page"): Back is a word to the mux, and nothing is asked of the box while hidden.
+ */
+const framed = window.parent !== window;
+let shown = true;
+let firstBuild = null;
+const tellMux = (type) => window.parent.postMessage({ type }, location.origin);
+if (framed) {
+  document.querySelector('.back').addEventListener('click', (e) => {
+    e.preventDefault();
+    tellMux('close');
+  });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') tellMux('close'); });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || e.source !== window.parent || e.data?.type !== 'shown') return;
+    shown = e.data.shown;
+    tick();
+  });
+}
+/** An update installed since this page loaded: the mux around it is the old one too. */
+function noteBuild(build) {
+  const id = build?.commit ? `${build.commit} ${build.builtAt}` : null;
+  if (!id) return;
+  firstBuild ||= id;
+  if (framed && id !== firstBuild) tellMux('updated');
+}
+
 let failures = 0;
 
 async function refresh() {
@@ -1124,6 +1152,7 @@ async function refresh() {
 
     renderFindings(data.findings);
     renderHost(data.host);
+    noteBuild(data.host.build);
     renderUpdates(data.updates);
     renderSettings(data.config, data.updates?.applied || null);
     renderUnits(data.units);
@@ -1164,7 +1193,7 @@ const POLL_MS = 1000;
 let timer = null;
 let polling = null;
 function tick() {
-  if (document.visibilityState !== 'visible' || polling) return;
+  if (!shown || document.visibilityState !== 'visible' || polling) return;
   polling = refresh().finally(() => { polling = null; });
 }
 function startPolling() {
@@ -1177,7 +1206,7 @@ function stopPolling() {
 }
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'visible') {
-    refresh();
+    tick();
     startPolling();
   } else {
     stopPolling();

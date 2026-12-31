@@ -1552,6 +1552,70 @@ console.log('the task manager drawer');
   w.close();
 }
 
+console.log('settings, over the mux');
+{
+  const dom = new JSDOM(readFileSync(join(here, 'public', 'mux.html'), 'utf8'), { runScripts: 'outside-only', url: 'https://claude.example.com/chat/mux' });
+  const w = dom.window;
+  w.fetch = () => Promise.resolve({ ok: true, status: 200, json: async () => ({}) });
+  w.matchMedia = () => ({ matches: false, addEventListener() {} });
+  // Its reload is jsdom's to refuse, so the test counts calls to one of its own.
+  w.reloads = 0;
+  const js = readFileSync(join(here, 'public', 'mux.js'), 'utf8');
+  const own = 'let reload = () => location.reload();';
+  check('the reload is where this test looks for it', js.includes(own));
+  w.eval(js.replace(own, 'let reload = () => { window.reloads += 1; };'));
+  const settle = () => new Promise((r) => setTimeout(r, 50));
+  await settle();
+  const link = w.document.querySelector('#mux-settings');
+  const frame = () => w.document.querySelector('.mux-box');
+  const click = (extra = {}) => {
+    const e = new w.MouseEvent('click', { bubbles: true, cancelable: true, ...extra });
+    link.dispatchEvent(e);
+    return e;
+  };
+  const popped = () => new Promise((r) => {
+    const timer = setTimeout(r, 5000);
+    w.addEventListener('popstate', () => { clearTimeout(timer); setTimeout(r, 0); }, { once: true });
+  });
+  const say = (type, source = frame().contentWindow) => w.dispatchEvent(new w.MessageEvent('message', { data: { type }, origin: w.location.origin, source }));
+  // jsdom cannot follow a link: only whether the page took the click is asked.
+  w.addEventListener('click', (e) => { if (!e.defaultPrevented) e.preventDefault(); else e.taken = true; });
+  check('Cmd+click is still a tab of its own', !click({ metaKey: true }).taken && !frame());
+  check('Settings opens over the mux, which stays', click().taken && frame() && !frame().hidden && w.location.pathname === '/chat/mux'
+    && w.history.state?.muxBox === true);
+  const first = frame();
+  say('close', w);
+  check('only the frame itself can close it', !first.hidden);
+  let back = popped();
+  say('close');
+  await back;
+  check('its Back hides it and takes back the history entry', first.hidden && w.history.state?.muxBox !== true);
+  click();
+  check('the next time it is the same frame, still loaded', frame() === first && !first.hidden && w.document.querySelectorAll('.mux-box').length === 1);
+  back = popped();
+  w.history.back();
+  await back;
+  check("the browser's Back closes it too", first.hidden && w.reloads === 0);
+  click();
+  say('updated');
+  check('an update does not reload under someone in Settings', w.reloads === 0);
+  back = popped();
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape' }));
+  await back;
+  check('Escape closes it, and the mux is loaded again after an update', first.hidden && w.reloads === 1, String(w.reloads));
+  w.close();
+}
+
+console.log('notices');
+{
+  // Every one has to stay off the bottom, where the terminals are typed in.
+  const css = (f) => readFileSync(join(here, 'public', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+  for (const [file, name] of [['mux.css', '.mux-wait'], ['mux.css', 'body.mux .toast'], ['term.css', '.term-toast'], ['browser.css', '.br-toast']]) {
+    const rule = css(file).split('}').find((r) => r.split('{')[0].split(',').some((s) => s.trim() === name)) || '';
+    check(`${name} is at the top`, /[;{\s]top:/.test(rule) && !/[;{\s]bottom:(?!\s*auto)/.test(rule), rule.trim());
+  }
+}
+
 await rm(root, { recursive: true, force: true });
 await rm(remotes, { recursive: true, force: true });
 

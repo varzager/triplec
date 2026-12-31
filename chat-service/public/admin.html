@@ -34,32 +34,36 @@
   <div class="list-body">
     <!-- Findings first, and only when there are any. Everything below is an
          inventory; this is the part that says whether it matters. -->
-    <div id="findings">
-      <!-- Until the first overview arrives. renderFindings empties #findings, so the
-           first successful poll takes this away with nothing else to remember. -->
-      <div class="box-loader" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
-    </div>
+    <div id="findings"></div>
 
     <div class="section-label">Host</div>
-    <div id="host" class="cards"></div>
+    <!-- Until the first overview arrives: the shape of what is coming. Each section is
+         emptied by its own renderer, so the first poll takes these away. -->
+    <div id="host" class="cards">
+      <div class="card skeleton"></div><div class="card skeleton"></div>
+      <div class="card skeleton"></div><div class="card skeleton"></div>
+      <div class="card full skeleton"></div>
+    </div>
 
     <!-- Hidden until the server says there is an updater to report on. -->
     <div class="section-label hidden" id="updates-label">Updates</div>
     <div id="updates" class="cards hidden"></div>
 
     <div class="section-label">Services</div>
-    <div id="units" class="units"></div>
+    <div id="units" class="units">
+      <div class="unit skeleton"></div><div class="unit skeleton"></div><div class="unit skeleton"></div>
+    </div>
 
     <!-- The stop-all buttons live in the labels, as far from the per-row Stop as
          the section is tall. They are hidden until there are two things to stop,
          and admin.js writes the count into them. -->
     <div class="section-label with-action">Editor panel <span class="label-note">via the broker</span>
       <button id="stop-all-broker" class="label-btn hidden">Stop all</button></div>
-    <div id="surface-broker"></div>
+    <div id="surface-broker"><div class="row skeleton"></div></div>
 
     <div class="section-label with-action">Terminal <span class="label-note">tmux, <code>cc</code></span>
       <button id="stop-all-tmux" class="label-btn hidden">End all</button></div>
-    <div id="surface-tmux"></div>
+    <div id="surface-tmux"><div class="row skeleton"></div><div class="row skeleton"></div></div>
 
     <!-- Every setting of this deployment, editable (admin.js, renderSettings). Built
          once and refilled field by field, so the 5-second poll never wipes what

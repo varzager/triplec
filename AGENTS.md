@@ -1181,7 +1181,12 @@ pane is one more tmux client. What follows from that:
   The page itself is there already: `keepSpares` in `mux.js` keeps loaded ones, with no
   session, hidden in the focused pane and the first empty one.
 - **Notices never lie over the terminal**, whose last rows are what is being typed: the
-  connection is said in the header, toasts at the top.
+  connection is said in the header, everything that floats (`.toast`, `.mux-wait`,
+  `.term-toast`, `.br-toast`) at the top. A new one goes in the `notices` list of
+  `mux-test.js`, which fails on one at the bottom.
+- **Settings is a frame over the mux, not a link away from it** (`openBox` in `mux.js`):
+  leaving the page reloads every terminal. A new page of our own reached from the mux
+  opens the same way.
 - **What is typed with no connection waits in the page** (`outbox` in `term.js`) and is sent
   by itself only when Claude's prompt is on screen. The session may come back to a menu,
   where the Enter after a message would answer it: do not loosen `atPrompt`.

@@ -717,6 +717,9 @@ console.log('terminal page');
     && fake.written.some((d) => String(d).includes('LAST SEEN\r\n❯ 1. Yes')) && busy() && /Loading/.test(bar.textContent), bar.textContent);
   fake.handlers.data('1');
   check('and nothing typed at that old screen is sent', !ws.sent.some((m) => JSON.parse(m).type === 'input'));
+  check('…but kept, in the message box', w.document.querySelector('#term-line').value === '1');
+  w.document.querySelector('#term-line').value = '';
+  w.document.querySelector('#term-line').dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   ws.fire('message', { data: JSON.stringify({ type: 'attached', session: 'claude-demo/slot-3', existed: true }) });
   check('attached is not yet drawn, so it still says so', busy());
   check('the mux is told it is attached', posted.some((m) => m.source === 'triplec-term' && m.type === 'term-state' && m.status === 'attached'));
@@ -827,12 +830,23 @@ console.log('typing shown ahead of the echo');
       _core: { coreService: { get isCursorHidden() { return s.hidden; } } },
       onWriteParsed(f) { on.write = f; }, onRender(f) { on.render = f; }, onResize() {},
     };
-    const p = w.createPredictor({ term, now: () => clock, colors: { background: '#000', foreground: '#fff', cursor: '#f00' } });
+    const p = w.createPredictor({ term, now: () => clock, colors: { background: '#000', foreground: '#fff', cursor: '#f00' }, silent: () => s.silent });
     const screen = (text, x = text.length) => { clock += 100; Object.assign(s, { text, x, dim: Infinity }); on.write(); };
     on.write();
     return { p, screen, s, on, type: (keys) => { for (const k of keys) p.sent(k); return p.shown(); } };
   };
 
+  {
+    const late = at('❯ ');
+    late.s.silent = true;
+    late.type('hello');
+    clock += 10_000;
+    await sleep(1300);
+    check('while the box says nothing at all, what was typed stays drawn', /^hello/.test(late.p.shown() || ''), JSON.stringify(late.p.shown()));
+    late.s.silent = false;
+    await sleep(700);
+    check('…and once it is heard and disagrees, it goes', late.p.shown() === null, JSON.stringify(late.p.shown()));
+  }
   let t = at('❯ Try "x"', { dim: 2 });
   t.s.x = 2;
   t.on.write();
@@ -1107,7 +1121,18 @@ console.log('terminal page, with no connection');
   const enter = () => box().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
   const buttons = (label) => [...waiting.querySelectorAll('button')].filter((b) => b.textContent === label);
 
+  sockets[0].readyState = 0;
+  on.data('first ');
+  on.data('thing');
+  check('before the first connection, what is typed goes in the message box', box().value === 'first thing' && !typed().length, box().value);
+  enter();
+  check('…and Enter keeps it', box().value === '' && /first thing/.test(waiting.textContent));
+  sockets[0].readyState = 1;
   join_();
+  await until(() => typed().length === 2);
+  check('…until the session is there', typed().join('|') === 'first thing|\r' && waiting.classList.contains('hidden'), JSON.stringify(typed()));
+  sockets.at(-1).fire('message', { data: new Uint8Array([104]).buffer }); // its echo
+  box().dispatchEvent(new w.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
   await sleep(400);
   check('a box that never answers a ping is not taken for a dead one', sockets.length === 1);
   lose();

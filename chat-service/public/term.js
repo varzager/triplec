@@ -323,7 +323,7 @@
   // --- the socket -----------------------------------------------------------
   // What is typed is drawn at once, ahead of the echo: see predict.js.
   const predictor = term.onWriteParsed && window.createPredictor
-    ? window.createPredictor({ term, colors: term.options.theme }) : null;
+    ? window.createPredictor({ term, colors: term.options.theme, silent: () => Boolean(overdue) }) : null;
   // The wheel moves the text at once, ahead of the program that scrolls it: see glide.js.
   const glide = term.onWriteParsed && window.createGlide
     ? window.createGlide({ term, scroll: (lines, id) => send({ type: 'scroll', lines, id }) }) : null;
@@ -343,7 +343,7 @@
    * /api/term/screens) in place of an empty one.
    *
    * That picture may be seconds old, so nothing typed at it is sent: a digit meant for
-   * the menu on it could answer another one.
+   * the menu on it could answer another one. It goes in the message box (`offline`).
    */
   let picture = false;
   let waiting = true; // for the session's first bytes
@@ -507,7 +507,10 @@
   const outbox = [];
   let outboxTimer = null;
   let held = false;     // back, and not at a prompt
-  const offline = () => Boolean(state.joined) && !state.ended && !state.fatal && state.status !== 'attached';
+  // Before the first connection too: a busy box can take long to give one.
+  const offline = () => !state.ended && !state.fatal && (state.joined
+    ? state.status !== 'attached'
+    : waiting && (picture || state.ws?.readyState !== WebSocket.OPEN));
 
   function heard() {
     unheard = '';
@@ -644,7 +647,7 @@
   let modifyTyped = (data) => data;
   term.onData((data) => {
     if (offline()) typedOffline(data);
-    else if (!picture) send({ type: 'input', data: modifyTyped(data) });
+    else send({ type: 'input', data: modifyTyped(data) });
   });
   // Mouse reports and the like: bytes, not text, so they go as a binary frame.
   term.onBinary((data) => {

@@ -2181,6 +2181,58 @@
   }
 
   /*
+   * Settings, over this page. Going to it and back used to load the whole mux again,
+   * every terminal with it. The box page stays a page of its own in a frame, so an error
+   * in either still leaves the other, and the frame is kept once opened: the next time it
+   * is there at once, as it was left. Hidden, it asks the box nothing (admin.js).
+   */
+  const box = { frame: null, open: false, stale: false };
+  const tellBox = () => box.frame?.contentWindow?.postMessage({ type: 'shown', shown: box.open }, location.origin);
+  function openBox() {
+    if (!box.frame) {
+      box.frame = document.createElement('iframe');
+      box.frame.className = 'mux-box';
+      box.frame.title = 'Settings';
+      box.frame.addEventListener('load', tellBox);
+      box.frame.src = '/chat/admin';
+      document.body.append(box.frame);
+    }
+    box.open = true;
+    box.frame.hidden = false;
+    tellBox();
+    closeSide();
+    // Back, or a phone's back gesture, closes it.
+    if (history.state?.muxBox !== true) history.pushState({ muxBox: true }, '');
+    box.frame.focus();
+  }
+  function closeBox({ fromHistory = false } = {}) {
+    if (!box.open) return;
+    box.open = false;
+    box.frame.hidden = true;
+    tellBox();
+    $('#mux-settings')?.focus();
+    if (!fromHistory && history.state?.muxBox === true) history.back();
+    else if (box.stale) reload();
+  }
+  let reload = () => location.reload();
+  $('#mux-settings')?.addEventListener('click', (e) => {
+    if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; // a tab of its own
+    e.preventDefault();
+    openBox();
+  });
+  window.addEventListener('popstate', () => {
+    if (history.state?.muxBox === true) return;
+    if (box.open) closeBox({ fromHistory: true });
+    else if (box.stale) reload();
+  });
+  window.addEventListener('message', (e) => {
+    if (e.origin !== location.origin || !box.frame || e.source !== box.frame.contentWindow) return;
+    if (e.data?.type === 'close') closeBox();
+    // The box was updated while this page was open: leaving Settings loads the new one.
+    if (e.data?.type === 'updated') box.stale = true;
+  });
+
+  /*
    * A tmux session can hold several windows and shows one, so a session named after
    * its Claude may well be showing a shell. A tab for each, when there is a choice.
    */
@@ -3113,6 +3165,10 @@
   // Alt+1…9 focuses a pane, from anywhere on this page. Inside a frame the
   // terminal has the keyboard, which is where it should be while typing.
   document.addEventListener('keydown', (e) => {
+    if (box.open) {
+      if (e.key === 'Escape') closeBox();
+      return;
+    }
     if (e.key === 'Escape' && !askSheet.classList.contains('hidden')) {
       closeAsk();
       return;

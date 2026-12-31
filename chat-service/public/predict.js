@@ -16,7 +16,7 @@
  * (Claude's, Codex's), nothing is until a key has been seen to come back since the
  * last Enter.
  */
-window.createPredictor = ({ term, now = () => Date.now(), colors }) => {
+window.createPredictor = ({ term, now = () => Date.now(), colors, silent = () => false }) => {
   // One cell each, left to right. Hebrew, CJK and emoji are laid out by rules of their
   // own, so they wait for the terminal's drawing.
   const PLAIN = /^[\x20-\x7e\u00a1-\u00ac\u00ae-\u024f\u2013-\u2026]$/;
@@ -162,13 +162,19 @@ window.createPredictor = ({ term, now = () => Date.now(), colors }) => {
     const lost = play().some((s) => s.how === 'lost' || (s.how === 'entered' && !s.text));
     // Nothing is in flight once a quiet spell has outlasted the round trip.
     const due = lost ? ops.at(-1).at + clamp(rtt * 2, 150, 1000) : ops[0].at + patience();
-    timer = setTimeout(() => {
+    const expire = () => {
+      // Nothing at all has come from the box: it is late, not disagreeing.
+      if (!lost && silent()) {
+        timer = setTimeout(expire, 500);
+        return;
+      }
       if (!lost && base?.show) {
         doubted = true;
         trusted = false;
       }
       forget();
-    }, Math.max(0, due - now()));
+    };
+    timer = setTimeout(expire, Math.max(0, due - now()));
   }
 
   /** Something was sent to the terminal. */

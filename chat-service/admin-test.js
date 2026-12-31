@@ -741,9 +741,12 @@ try {
   console.error(err.stack?.split('\n').slice(0, 5).join('\n'));
   process.exit(1);
 }
+const skeletons = w.document.querySelectorAll('.skeleton').length;
 await new Promise((resolve) => setTimeout(resolve, 50));
 
 const $ = (sel) => w.document.querySelector(sel);
+check('the first load shows the shape of the page, gone once the box has answered',
+  skeletons > 0 && !$('.skeleton'), `${skeletons}, then ${w.document.querySelectorAll('.skeleton').length}`);
 {
   check('the header stops saying loading', !$('#admin-sub').textContent.includes('loading'), $('#admin-sub').textContent);
   check('it counts the sessions', $('#admin-sub').textContent.startsWith('7 sessions'), $('#admin-sub').textContent);
@@ -1136,6 +1139,37 @@ console.log('\nDoes not hand a project name to the DOM as HTML:');
 }
 
 dom.window.close();
+
+console.log('\nIn a frame over the mux:');
+{
+  const framed = new JSDOM(readFileSync(join(here, 'public/admin.html'), 'utf8'), { runScripts: 'outside-only', url: 'https://claude.example.com/chat/admin' });
+  const f = framed.window;
+  const told = [];
+  const mux = new JSDOM('', { url: 'https://claude.example.com/chat/mux' }).window;
+  mux.postMessage = (m) => told.push(m.type);
+  Object.defineProperty(f, 'parent', { get: () => mux });
+  let reads = 0;
+  const data = JSON.parse(JSON.stringify(payload));
+  data.host.build = { commit: 'aaa1111', builtAt: 1 };
+  f.fetch = () => { reads += 1; return Promise.resolve({ ok: true, status: 200, json: () => Promise.resolve(data) }); };
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const show = (shown) => f.dispatchEvent(new f.MessageEvent('message', { data: { type: 'shown', shown }, origin: f.location.origin, source: mux }));
+  Object.defineProperty(f.document, 'visibilityState', { get: () => 'visible' });
+  f.eval(readFileSync(join(here, 'public/admin.js'), 'utf8'));
+  await wait(50);
+  const went = new f.MouseEvent('click', { bubbles: true, cancelable: true });
+  f.document.querySelector('.back').dispatchEvent(went);
+  check('Back is said to the mux, not followed', went.defaultPrevented && told.join() === 'close', told.join());
+  show(false);
+  const before = reads;
+  await wait(1300);
+  check('hidden, it asks the box nothing', reads === before, `${reads - before} more`);
+  data.host.build = { commit: 'bbb2222', builtAt: 2 };
+  show(true);
+  await wait(50);
+  check('shown again it asks at once, and tells the mux of an update', reads > before && told.at(-1) === 'updated', told.join());
+  f.close();
+}
 
 if (failures.length) {
   console.error(`\nFAIL: ${failures.length} check(s) failed`);

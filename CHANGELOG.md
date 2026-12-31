@@ -9,8 +9,23 @@ Every change to the fork adds an entry here, in the same commit.
 
 ## 2026-12-31
 
+### Changed
+
+- **Settings opens over the Mux, and going back is immediate.** It was a page of its own,
+  so coming back loaded the Mux and every terminal again. It is now a layer that stays
+  loaded once opened; Back, Escape and the browser's Back close it. The first load shows
+  the shape of the page. Leaving Settings after an update loads the new version.
+  (`openBox` in `chat-service/public/mux.js`, `chat-service/public/admin.js`)
+- **Typing works while a terminal is still loading.** It was thrown away; it now goes in
+  the message box, as with no connection, and Enter sends it once the session is there.
+  With a server that is only slow, typed letters stay on screen until it answers, where
+  they used to disappear after at most four seconds. (`offline` in
+  `chat-service/public/term.js`, `silent` in `chat-service/public/predict.js`)
+
 ### Fixed
 
+- **"Waiting for the server" no longer covers the input.** It shows at the top, as other
+  messages do, and so do the browser page's. (`chat-service/public/mux.css`)
 - **Scrolling slowly no longer shakes the text.** Each time the hand paused, the text went
   to the nearest whole row, which for a slow hand was back where it came from. It now
   stays exactly where it was left. It also no longer jumps a row or two a moment after

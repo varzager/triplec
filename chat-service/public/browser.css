@@ -56,7 +56,7 @@ body.br-page {
 }
 
 .br-toast {
-  position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  position: fixed; left: 50%; top: max(16px, env(safe-area-inset-top)); transform: translateX(-50%);
   max-width: calc(100vw - 32px); padding: 8px 14px; border-radius: 10px;
   background: var(--bg-raised); border: 1px solid var(--border); font-size: 13px;
 }
