@@ -9,6 +9,14 @@ Every change to the fork adds an entry here, in the same commit.
 
 ## 2026-12-31
 
+### Added
+
+- **Sessions can be starred.** The ☆ on a session's row lists it under **Starred**, first in
+  the sidebar, and it also stays in its project or group. Stars are kept on the server, in
+  `groups.json`, so every device shows the same ones. One that has ended stays listed, and
+  opening it carries the conversation on. (`appendStars` in `chat-service/public/mux.js`,
+  `chat-service/groups.js`)
+
 ### Changed
 
 - **Settings opens over the Mux, and going back is immediate.** It was a page of its own,

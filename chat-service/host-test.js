@@ -315,6 +315,10 @@ try {
     check('E1: a list of groups that is not one is refused', wrong({}) && wrong([{ sessions: [] }]) && wrong([null])
       && wrong([{ name: 'a' }, { name: 'a' }]) && wrong([{ name: 'a', sessions: 'x' }]) && !wrong([{ name: 'a' }]));
 
+    const kept = parseGroups(JSON.stringify([{ star: true, name: 'a', sessions: ['x'] }, { star: true, name: 'a', sessions: ['y'] }, { star: 'no', name: 'a' }]));
+    check('E1: a starred session is kept as one, and may be called what a group is', JSON.stringify(kept)
+      === '[{"star":true,"name":"a","sessions":["x"]},{"star":true,"name":"a","sessions":["y"]},{"name":"a","sessions":[]}]', JSON.stringify(kept));
+
     // An edit to the file is followed; a broken one is not.
     const live = join(root, 'live-projects.json');
     const put = (text) => writeFile(live, text);

@@ -100,6 +100,11 @@ body.mux {
 .drop-before { box-shadow: inset 0 2px 0 var(--accent); }
 body.side-drag iframe { pointer-events: none; }
 .mux-add.mux-end:hover { border-color: var(--error); color: var(--error); }
+/* A star that is on is always in sight; one that is off comes with the pointer, as its row's other buttons do. */
+.mux-add.mux-star[aria-pressed="true"] { opacity: 1; color: var(--mux-working); }
+.mux-star-kind { color: var(--mux-working); font-size: 13px; line-height: 1; }
+.mux-stars { padding-bottom: 6px; margin-bottom: 4px; border-bottom: 1px solid var(--border); }
+.mux-gone .mux-slot-main { cursor: default; opacity: .6; }
 .mux-add.mux-shell { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; }
 
 .mux-slot { display: flex; align-items: center; padding-right: 8px; }

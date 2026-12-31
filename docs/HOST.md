@@ -96,6 +96,11 @@ the id and the name, because a conversation gets a new id after `/clear`. An ope
 follows an edit to the file within a few seconds, so you can also ask a Claude on the box
 to rearrange it. Rows are all that move: no session is renamed, moved or restarted.
 
+**Starred sessions.** The ☆ on a session's row lists it under **Starred**, at the top of the
+sidebar, on every device; it also stays where it was. One that has ended stays there until
+its star is taken off, and opening it carries its conversation on. Each is an entry in
+`groups.json` too: `{ "star": true, "name": "its title", "sessions": ["<id>", "<tmux name>"] }`.
+
 **Limits.** The service runs no `claude` processes of its own: every agent is a
 Mux pane, in the tmux unit, and the admin page shows memory per session.
 `maxLiveSessions` capped the chat's agents and is ignored since the chat went.

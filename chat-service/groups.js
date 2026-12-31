@@ -14,6 +14,10 @@
  * The order is the sidebar's. Which group a session falls in is worked out by the page
  * (`groupOf` in mux.js), which also moves them, by drag and drop, through `saveGroups`.
  *
+ * A starred session is an entry too, `{ "star": true, "name": "its title", "sessions":
+ * ["1f0c…-…", "Builder"] }`: one session, by its id and its tmux name, listed first in the
+ * sidebar and still where it was. No heading, so its name may be another entry's.
+ *
  * Nothing about a session changes when it is listed elsewhere: not its name, its
  * directory or what runs in it. So the file is safe to hand to a Claude as well, and
  * an edit to it is followed while the service runs.
@@ -44,13 +48,14 @@ export function parseGroups(text, source = 'groups.json') {
   return list.map((entry, i) => {
     const name = typeof entry?.name === 'string' ? entry.name.trim() : '';
     if (!name || name.length > 100) throw new Error(`${source}[${i}] needs a name, of at most 100 characters`);
-    if (names.has(name)) throw new Error(`${source}: "${name}" is there twice`);
-    names.add(name);
+    const star = entry.star === true;
+    if (!star && names.has(name)) throw new Error(`${source}: "${name}" is there twice`);
+    if (!star) names.add(name);
     const sessions = entry.sessions ?? [];
     if (!Array.isArray(sessions) || sessions.some((s) => typeof s !== 'string' || !s)) {
       throw new Error(`${source}: "${name}" sessions must be a list of session ids or tmux session names`);
     }
-    return { name, sessions };
+    return star ? { star, name, sessions } : { name, sessions };
   });
 }
 

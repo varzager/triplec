@@ -107,6 +107,8 @@
   const SCREENS_POLL_MS = 3000;
   // The Other group's name in `expanded`; no project's can have a slash.
   const OTHER = '/other';
+  // And where the starred sessions are folded, if they are.
+  const STARS_FOLDED = '/stars-folded';
   const ENDED_SHOWN = 5;
   // A phone: one pane on screen, the sidebar a drawer. The width mux.css switches at.
   const PHONE = window.matchMedia?.('(max-width: 760px)') || { matches: false };
@@ -607,8 +609,8 @@
     state.tasks = body.tasks || [];
     return state.tasks;
   }
-  // A group's heading counts its sessions, so with groups they are always on show.
-  const listsTasks = () => state.expanded.has(OTHER) || groupList().length > 0;
+  // A group's heading counts its sessions, so with groups, or stars, they are always on show.
+  const listsTasks = () => state.expanded.has(OTHER) || groupList().length > 0 || starList().length > 0;
   // One at a time, as for the slots: on a busy box an answer can outlast the interval.
   let tasksPoll = null;
   function pollTasks() {
@@ -900,7 +902,9 @@
   };
   const kindIcon = (kind) => `<span class="mux-kind" data-kind-of="${kind}" title="${ICONS[kind][0]}"><svg viewBox="0 0 16 16" aria-hidden="true">${ICONS[kind][1]}</svg></span>`;
 
-  const groupList = () => state.groups?.list || [];
+  // One list from the server: the groups, and the starred sessions, which are no headings.
+  const groupList = () => (state.groups?.list || []).filter((g) => !g.star);
+  const starList = () => (state.groups?.list || []).filter((g) => g.star);
   // In `expanded` too, but there when the group is folded: a group is open until then, or
   // what somebody put in it elsewhere would seem to have vanished here.
   const foldedKey = (name) => `/folded/${name}`;
@@ -945,9 +949,9 @@
   let groupsSaved = null; // what the server last confirmed, while a save is out
   let groupsAgain = false;
   let groupsEpoch = 0; // counts changes made here, so an answer from before one is dropped
-  async function saveGroups(list) {
+  async function saveGroups(list, stars = starList()) {
     const before = state.groups;
-    state.groups = { ...before, list };
+    state.groups = { ...before, list: [...stars, ...list] };
     groupsEpoch += 1;
     renderSidebar();
     groupsAgain = true;
@@ -959,7 +963,7 @@
         groupsAgain = false;
         const res = await api('/api/groups', {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ version: groupsSaved.version, groups: groupList() }),
+          body: JSON.stringify({ version: groupsSaved.version, groups: state.groups.list }),
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || `server returned ${res.status}`);
@@ -968,7 +972,7 @@
     } catch (err) {
       groupsAgain = false;
       refused = true;
-      toast(`Couldn't change the groups: ${err.message}`, 6000);
+      toast(`Couldn't save the sidebar: ${err.message}`, 6000);
     }
     state.groups = groupsSaved;
     groupsSaved = null;
@@ -1023,9 +1027,107 @@
     saveGroups([...groupList().map((g) => ({ ...g, sessions: g.sessions.filter((s) => !keys.includes(s)) })), { name, sessions: keys }]);
   }
 
-  /** The custom groups, first in the sidebar, and the row that makes one. */
+  // --- starred sessions -----------------------------------------------------
+  const starsOf = (task) => starList().filter((s) => keysOf(task).some((k) => s.sessions.includes(k)));
+
+  /** The star on a session's row. A list, empty where there is nowhere to keep one. */
+  function starButton(task, label) {
+    if (!state.groups || !keysOf(task).length) return [];
+    const mine = starsOf(task);
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'mux-add small mux-star';
+    button.setAttribute('aria-pressed', String(mine.length > 0));
+    button.title = mine.length ? `Take the star off ${label}` : `Star ${label}, to list it first`;
+    button.setAttribute('aria-label', button.title);
+    button.textContent = mine.length ? '★' : '☆';
+    button.addEventListener('click', () => {
+      const now = starsOf(task);
+      saveGroups(groupList(), now.length ? starList().filter((s) => !now.includes(s))
+        : [...starList(), { star: true, name: (task.title || label).trim().slice(0, 100).trim() || label, sessions: keysOf(task) }]);
+      pollTasks();
+    });
+    return [button];
+  }
+
+  /** What the filter looks in, for a session. */
+  const matchesFilter = (t) => !state.filter || `${taskPlace(t)} ${t.title}`.toLowerCase().includes(state.filter.toLowerCase());
+
+  /** The conversations of the projects that are not running, the newest first. */
+  function endedTasks() {
+    const live = new Set((state.tasks || []).map((t) => t.sessionId));
+    const seen = new Set();
+    return state.projects.flatMap((p) => (p.sessions || []).map((s) => ({
+      ended: true, sessionId: s.sessionId, cwd: s.cwd || p.path, title: s.title || '', mtime: s.mtime || 0,
+    }))).filter((t) => t.sessionId && !live.has(t.sessionId) && !seen.has(t.sessionId) && seen.add(t.sessionId))
+      .sort((a, b) => b.mtime - a.mtime);
+  }
+
+  /**
+   * The starred sessions, above everything, in the order they were starred. Each is also
+   * where it always is. One that has ended is its conversation, to carry on, or, where
+   * that is not known here, a row that says so: a star is not lost without a word.
+   */
+  function appendStars(body) {
+    const stars = starList();
+    if (!stars.length) return;
+    const open = !state.expanded.has(STARS_FOLDED);
+    const ended = endedTasks();
+    const shown = new Set();
+    const rows = [];
+    for (const star of stars) {
+      const has = (t) => keysOf(t).some((k) => star.sessions.includes(k));
+      let found = (state.tasks || []).filter(has);
+      if (!found.length && state.tasks) found = ended.filter(has).slice(0, 1);
+      if (!found.length) found = [{ gone: true, session: null, title: star.name, name: star.sessions.at(-1), star }];
+      for (const task of found) {
+        const key = task.gone ? star : task.session || task.sessionId;
+        if (shown.has(key) || !(task.gone ? !state.filter || star.name.toLowerCase().includes(state.filter.toLowerCase()) : matchesFilter(task))) continue;
+        shown.add(key);
+        rows.push(task);
+      }
+    }
+    if (!rows.length) return;
+    const section = document.createElement('section');
+    section.className = 'mux-stars';
+    const head = document.createElement('div');
+    head.className = 'mux-project-head';
+    const toggle = document.createElement('button');
+    toggle.type = 'button';
+    toggle.className = 'mux-project-name';
+    toggle.setAttribute('aria-expanded', String(open));
+    const working = rows.filter(isWorking).length;
+    toggle.innerHTML = `<span class="mux-caret">${open ? '▾' : '▸'}</span><span class="mux-kind mux-star-kind" aria-hidden="true">★</span><span class="mux-pname">Starred</span>`
+      + (working ? `<span class="mux-count working">${working}</span>` : '');
+    toggle.addEventListener('click', () => {
+      if (open) state.expanded.add(STARS_FOLDED);
+      else state.expanded.delete(STARS_FOLDED);
+      save();
+      renderSidebar();
+    });
+    head.append(toggle);
+    section.append(head);
+    if (open) for (const task of rows) section.append(task.gone ? goneRow(task) : taskRow(task, { still: true }));
+    body.append(section);
+  }
+
+  /** A starred session with nothing running and no conversation known: its name, and its star to take off. */
+  function goneRow({ title, name, star }) {
+    const row = document.createElement('div');
+    row.className = 'mux-slot mux-task mux-gone';
+    row.innerHTML = `<div class="mux-slot-main"><span class="mux-dot idle"></span>
+      <span class="mux-slot-text"><span class="mux-slot-name"></span><span class="mux-slot-title"></span><span class="mux-slot-facts"></span></span></div>`;
+    $('.mux-slot-name', row).textContent = name;
+    $('.mux-slot-title', row).textContent = title;
+    $('.mux-slot-facts', row).textContent = state.tasks ? 'not running' : 'Loading…';
+    row.append(...starButton({ session: star.sessions[0], sessionId: star.sessions[1] }, title));
+    return row;
+  }
+
+  /** The starred sessions, then the custom groups, first in the sidebar, and the row that makes a group. */
   function appendGroups(body) {
     if (!state.groups) return;
+    appendStars(body);
     const filter = state.filter.toLowerCase();
     for (const g of groupList()) if (!filter || g.name.toLowerCase().includes(filter)) body.append(customGroup(g));
     if (filter) return;
@@ -1205,19 +1307,13 @@
       return group;
     }
     const filter = state.filter.toLowerCase();
-    const matches = (t) => !filter || `${taskPlace(t)} ${t.title}`.toLowerCase().includes(filter);
     // What no project above lists comes first.
     // One in a group is listed there, and here only for the filter to find.
-    const running = [...state.tasks].sort((a, b) => Boolean(a.project) - Boolean(b.project)).filter(matches)
+    const running = [...state.tasks].sort((a, b) => Boolean(a.project) - Boolean(b.project)).filter(matchesFilter)
       .filter((t) => filter || !groupOf(t));
     if (!running.length) line(filter ? 'Nothing running matches.' : 'Nothing is running.');
     for (const task of running) group.append(taskRow(task));
-    const live = new Set(state.tasks.map((t) => t.sessionId));
-    const seen = new Set();
-    const ended = state.projects.flatMap((p) => (p.sessions || []).map((s) => ({
-      ended: true, sessionId: s.sessionId, cwd: s.cwd || p.path, title: s.title || '', mtime: s.mtime || 0,
-    }))).filter((t) => t.sessionId && !live.has(t.sessionId) && !seen.has(t.sessionId) && seen.add(t.sessionId) && matches(t))
-      .sort((a, b) => b.mtime - a.mtime).slice(0, ENDED_SHOWN);
+    const ended = endedTasks().filter(matchesFilter).slice(0, ENDED_SHOWN);
     if (ended.length) line('Ended — opening one carries it on');
     for (const task of ended) group.append(taskRow(task));
     return group;
@@ -1232,7 +1328,8 @@
     ? pane.cwd === task.dir && (pane.kind === 'shell') === Boolean(task.shell)
     : Boolean(task.session) && pane.cwd === SESSION_CWD + task.session);
 
-  function taskRow(task) {
+  /** A session's row; `still` is one that is not dragged. */
+  function taskRow(task, { still = false } = {}) {
     const row = document.createElement('div');
     row.className = 'mux-slot mux-task';
     const at = state.panes.findIndex(holds(task));
@@ -1255,10 +1352,11 @@
     main.addEventListener('click', () => openTask(task));
     row.append(main);
     // A project's own terminal stays under its project, and an ended one has no row to keep.
-    if (state.groups && !task.project && !task.ended && keysOf(task).length) {
+    if (!still && state.groups && !task.project && !task.ended && keysOf(task).length) {
       row.draggable = true;
       taskOfRow.set(row, task);
     }
+    row.append(...starButton(task, task.ended ? task.title || 'this conversation' : taskPlace(task)));
     if (task.session) row.append(...endButton(task.session, taskPlace(task), isWorking(task), task.project));
     return row;
   }
@@ -1492,8 +1590,10 @@
     // Its agent first; the shell's own x comes once that is all there is.
     if (place.terminal || place.shell) {
       const kind = place.terminal ? 'terminal' : 'shell';
-      row.append(...endButton(sessionOf({ kind, project: project.name, slot: place.n }),
-        `${projectTitle(project.name)} · ${slotLabel(place.n)}${kind === 'shell' ? ' shell' : ''}`, dot === 'working', project.name));
+      const session = sessionOf({ kind, project: project.name, slot: place.n });
+      const label = `${projectTitle(project.name)} · ${slotLabel(place.n)}${kind === 'shell' ? ' shell' : ''}`;
+      row.append(...starButton(state.tasks?.find((t) => t.session === session) || { session, title: label }, label));
+      row.append(...endButton(session, label, dot === 'working', project.name));
     }
     return row;
   }
