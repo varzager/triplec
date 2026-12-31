@@ -6,7 +6,9 @@
  * seen so far are kept here as a strip, and the wheel slides that over the terminal, by
  * the pixel. The real screen, out of sight under it, is driven a little further the same
  * way, which is how the rows about to be needed get here. When the wheel stops the real
- * screen is brought to the row the strip is on, and the strip comes off.
+ * screen is brought to the row the strip is on. The strip comes off if it is on a whole
+ * row; part way into one it stays, because the terminal cannot show that, and to go to the
+ * nearest row would undo a slow hand's every move.
  *
  * Where the real screen is gets read off its rows, never assumed: how far one wheel event
  * goes is the program's choice, and Claude goes further the faster they come. A screen
@@ -22,6 +24,7 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
   const REST = 60;      // and to show the rest of it, once some has shown
   const RULE = /^\s*[─━╭╰]{8,}/;
   const PROMPT = /^[\s│┃|]*[❯›>](\s|$)/;
+  const UNSEEN = 3;     // rows it may slide past what has been seen
   const KEEP = 4000;    // rows in the strip
 
   let strip = new Map(); // row number -> { text, el, depth }
@@ -30,6 +33,7 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
   let view = 0;          // the row number at the top of what is shown, with a fraction
   let want = 0;          // where the wheel has asked for: the view, once the rows are here
   let on = false;
+  let parked = false;    // the hand has stopped part way into a row, and all is in place
   let layer = null;
   let sheet = null;
   let last = 0;          // when the wheel last moved
@@ -152,13 +156,16 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
 
   function stop() {
     on = false;
+    parked = false;
     asked = [];
     layer?.remove();
   }
   function lose() {
+    const resting = parked;
     stop();
     strip = new Map();
     sheet?.replaceChildren();
+    if (resting) return; // the program drew something else: no fault of the wheel's
     misses += 1;
     // Something that does not scroll as rows: split panes, an editor. The plain way, for a while.
     if (misses >= 2) offUntil = now() + 60_000;
@@ -233,12 +240,14 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
         if (nothing < 2) continue;
         if (first.to < 0) end.up = real;
         else if (way > 0) end.down = real; // on the way up, only a correction that was left out
-      } else if (first.done && !lost && first.to > 0 && first.events > 3 && first.went < first.events) {
-        // An event goes a row at least. Fewer is the bottom, moving only as lines are written.
+      } else if (first.done && !lost && first.to > 0 && way > 0 && first.events > 3 && first.went < first.events - 1) {
+        // An event goes a row at least, but for a first one left out. Fewer is the bottom,
+        // moving only as lines are written.
         end.down = real;
       }
     }
-    // Up, a few rows may be shown before they are here; past the end, none.
+    // Up, a few rows may be shown before they are here, so that the first move is at once.
+    // Only a few: at the start of the history they never come, and it has to go back.
     // What the wheel asked for beyond that is kept, and caught up with as the rows come.
     if (still && way > 0 && want >= end.down && !lost) {
       // The bottom: the newest line, wherever it has got to since.
@@ -248,26 +257,35 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
     want = clampGoal(want);
     view += (want - view) * 0.35;
     if (Math.abs(want - view) < 0.02) view = want;
-    view = Math.max(view, end.up, real - height() / 2);
+    view = Math.max(view, end.up, edge(-1) - UNSEEN);
     view = Math.min(view, end.down, edge());
     const ahead = Math.min(height() * 0.7, 2 + speed * (trip / 1000) * 1.4);
     const goal = Math.round(still ? want : want + way * ahead);
     const coming = asked.reduce((n, a) => n + a.to * a.rows, 0);
     const need = clampGoal(goal) - (real + coming);
     if (still) {
-      want = goal;
       if (!asked.length && !wrote && !dirty && !lost) {
         if (real === goal) {
-          if (view === goal) {
+          if (Math.abs(want - goal) < 0.02 && Math.abs(view - goal) < 0.02) {
             stop();
+            return;
+          }
+          if (view === want) {
+            parked = true;
+            paint();
             return;
           }
         } else if (tries < (way > 0 ? 12 : 6)) {
           tries += 1;
           ask(goal - real);
-        } else {
-          // It will not land there: go to where it is.
+        } else if (want > real && way > 0) {
+          // As far down as it goes.
           stop();
+          return;
+        } else if (view === want) {
+          // It will not land there. What is being read stays where it is all the same.
+          parked = true;
+          paint();
           return;
         }
       }
@@ -276,10 +294,10 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
     again();
   }
   const clampGoal = (n) => Math.min(end.down, Math.max(end.up, n));
-  /** The last row number the region could start at with every row known. */
-  function edge() {
+  /** The last row number, that way, the region could start at with every row known. */
+  function edge(to = 1) {
     let n = Math.round(real);
-    while (strip.has(n + height())) n += 1;
+    while (strip.has(to > 0 ? n + height() : n - 1)) n += to;
     return n;
   }
   function again() {
@@ -288,8 +306,8 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
     frame(tick);
   }
 
-  term.onWriteParsed?.(() => { dirty = true; wrote = now(); });
-  term.onRender?.(() => { dirty = false; });
+  term.onWriteParsed?.(() => { dirty = true; wrote = now(); if (on) again(); });
+  term.onRender?.(() => { dirty = false; if (on) again(); });
   term.onResize?.(() => { stop(); strip = new Map(); sheet?.replaceChildren(); misses = 0; offUntil = 0; });
 
   return {
@@ -319,14 +337,15 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
       const t = now();
       const pace = Math.abs(pixels / h) / Math.max(0.008, Math.min(0.2, (t - last) / 1000));
       speed = t - last > STILL ? 0 : speed * 0.8 + pace * 0.2;
-      last = t;
       tries = 0;
       const turn = Math.sign(pixels);
-      if (turn !== way) {
+      parked = false;
+      if (turn !== way || t - last > STILL) {
         end.down = Infinity;
         nothing = 0;
       }
       way = turn;
+      last = t;
       view += pixels / h;
       want += pixels / h;
       again();
@@ -340,6 +359,6 @@ window.createGlide = ({ term, scroll, now = () => performance.now(), frame = (f)
     /** Something is typed, or clicked: the real screen, now. */
     stop() { if (on) stop(); },
     // For the tests.
-    state: () => ({ on, view, want, real, bottom, rows: strip.size, off: now() < offUntil }),
+    state: () => ({ on, parked, view, want, real, bottom, rows: strip.size, off: now() < offUntil }),
   };
 };

@@ -1200,6 +1200,9 @@ pane is one more tmux client. What follows from that:
   `scrolled` only says a wheel event was handed over: Claude, while writing, draws it up to
   300ms later and may leave out the first after a turn, so no movement means an end only
   the second time. Test changes to it against a Claude that is writing, not an idle one.
+  Once the hand stops, the text on screen must not move: where the real screen cannot
+  follow (part of a row, a correction Claude ignores) the layer stays on. Measure slow
+  scrolls too, a few pixels with a pause after each, and count any movement backwards.
 - **Typing is drawn before its echo** (`public/predict.js`), on a layer over the
   emulator, never in its buffer, which has to stay exactly what tmux drew. Keys are sent
   as always. A guess shows only at a `❯`/`›` prompt or once a key has come back since the

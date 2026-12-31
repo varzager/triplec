@@ -915,7 +915,7 @@ console.log('the wheel, ahead of the program');
   const ROWS = 30;
   Object.defineProperty(w.document.querySelector('.xterm-screen'), 'clientHeight', { value: ROWS * 10 });
   /** A program a round trip away that scrolls `history`, further when asked for more at once. */
-  const far = ({ history = 200, scrolls = true, busy = 0, balks = false } = {}) => {
+  const far = ({ history = 200, scrolls = true, busy = 0, balks = false, deaf = false } = {}) => {
     let went = -1;
     let top = history - 26;
     let lines = [];
@@ -943,7 +943,7 @@ console.log('the wheel, ahead of the program');
           const turned = balks && Math.sign(n) !== went;
           went = Math.sign(n);
           setTimeout(() => {
-            if (turned && Math.abs(n) <= 3) return;
+            if ((turned && Math.abs(n) <= 3) || (deaf && n > 0)) return;
             top = Math.max(0, Math.min(history - 26, top + (Math.abs(n) > 3 ? Math.round(n * 1.6) : n)));
             draw();
           }, busy);
@@ -959,7 +959,7 @@ console.log('the wheel, ahead of the program');
       draw();
     }, below: () => history - 26 - top };
   };
-  const settled = async (f) => { for (let i = 0; i < 100 && f.g.state().on; i++) await sleep(30); };
+  const settled = async (f) => { for (let i = 0; i < 100 && f.g.state().on && !f.g.state().parked; i++) await sleep(30); };
 
   let f = far();
   const from = f.top();
@@ -971,10 +971,32 @@ console.log('the wheel, ahead of the program');
   const wanted = Math.round(f.g.state().want);
   check('the program is driven ahead of it, for the rows to come', f.top() < from + f.g.state().view, `${f.top()} ${f.g.state().view}`);
   await settled(f);
-  check('and is left on the row the wheel stopped at', !f.shown() && Math.abs(f.top() - from - wanted) <= 1, `${f.top() - from} ${wanted}`);
+  check('and is left on the row the wheel stopped at', (!f.shown() || f.g.state().parked) && Math.abs(f.top() - from - wanted) <= 1, `${f.top() - from} ${wanted}`);
   for (let i = 0; i < 110; i++) { f.g.wheel(-60); await sleep(8); }
   await settled(f);
   check('at the start of the history it stops', f.top() === 0 && !f.shown(), String(f.top()));
+
+  f = far({ deaf: true });
+  for (let i = 0; i < 30; i++) { f.g.wheel(-13); await sleep(8); }
+  await settled(f);
+  await sleep(300);
+  check('one that will not go back the few rows it went too far moves nothing on screen',
+    Math.abs(f.g.state().view + 39) <= 0.5 && (f.shown() || Math.abs(f.top() - 135) <= 1), JSON.stringify([f.top(), f.g.state()]));
+  f.g.stop();
+
+  // A slow hand: less than half a row at a time, with a pause after each.
+  f = far();
+  const slow = [];
+  for (let i = 0; i < 8; i++) {
+    f.g.wheel(-3);
+    for (let j = 0; j < 9; j++) { await sleep(20); slow.push(f.g.state().view); }
+  }
+  await settled(f);
+  slow.push(f.g.state().view);
+  check('a slow hand is never undone: the text only goes the way it is moved, and stays there',
+    slow.every((v, i) => !i || v <= slow[i - 1] + 0.001) && Math.abs(slow.at(-1) + 2.4) < 0.01, slow.map((v) => v.toFixed(2)).join(' '));
+  f.g.stop();
+  check('…and a click there shows the real screen, on the nearest row', !f.shown() && f.top() === 172, String(f.top()));
 
   f = far({ balks: true });
   const high = f.top();

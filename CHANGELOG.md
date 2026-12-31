@@ -7,6 +7,16 @@ merged in from upstream are not listed: they are in its own history.
 
 Every change to the fork adds an entry here, in the same commit.
 
+## 2026-12-31
+
+### Fixed
+
+- **Scrolling slowly no longer shakes the text.** Each time the hand paused, the text went
+  to the nearest whole row, which for a slow hand was back where it came from. It now
+  stays exactly where it was left. It also no longer jumps a row or two a moment after
+  stopping, when Claude had not followed the page's last small correction, nor slides far
+  into empty space at the start of the history. (`chat-service/public/glide.js`)
+
 ## 2026-12-30
 
 ### Added
